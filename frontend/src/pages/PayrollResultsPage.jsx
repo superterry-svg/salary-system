@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import PageHeader from "../components/PageHeader";
 import StatusMessage from "../components/StatusMessage";
 import { useApiList } from "../hooks/useApiList";
@@ -6,6 +6,7 @@ import { listEmployees } from "../services/employees";
 import { listPayrollInputs } from "../services/payrollInputs";
 import { calculatePayroll, listPayrollResults } from "../services/payrollResults";
 import { getErrorMessage } from "../services/api";
+import { exportPayrollMonth } from "../services/excel";
 
 export default function PayrollResultsPage() {
   const fetchResults = useCallback(() => listPayrollResults(), []);
@@ -14,6 +15,8 @@ export default function PayrollResultsPage() {
   const results = useApiList(fetchResults);
   const inputs = useApiList(fetchInputs);
   const employees = useApiList(fetchEmployees);
+  const [exportMonth, setExportMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [exporting, setExporting] = useState(false);
 
   const resultInputIds = useMemo(() => new Set(results.items.map((item) => item.payroll_input_id)), [results.items]);
   const employeeMap = useMemo(() => {
@@ -30,9 +33,29 @@ export default function PayrollResultsPage() {
     }
   }
 
+  async function handleExport() {
+    setExporting(true);
+    results.setError("");
+    try {
+      await exportPayrollMonth(exportMonth);
+    } catch (error) {
+      results.setError(getErrorMessage(error));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <section>
-      <PageHeader title="工資結果" />
+      <PageHeader
+        title="工資結果"
+        actions={
+          <>
+            <input className="field w-40" type="month" value={exportMonth} onChange={(e) => setExportMonth(e.target.value)} />
+            <button className="btn" type="button" disabled={exporting || !exportMonth} onClick={handleExport}>匯出指定月份</button>
+          </>
+        }
+      />
       <StatusMessage loading={results.loading || inputs.loading || employees.loading} error={results.error || inputs.error || employees.error} />
 
       <div className="panel mb-5 p-4">

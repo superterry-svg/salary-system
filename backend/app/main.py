@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.app.api import employees, payroll, payroll_inputs, templates
+from backend.app.api import employees, excel, payroll, payroll_inputs, templates
 from backend.app.services.errors import ServiceError
 
 
@@ -44,3 +44,4 @@ app.include_router(employees.router)
 app.include_router(templates.router)
 app.include_router(payroll_inputs.router)
 app.include_router(payroll.router)
+app.include_router(excel.router)

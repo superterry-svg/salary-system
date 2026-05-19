@@ -5,6 +5,7 @@ import { useApiList } from "../hooks/useApiList";
 import { createEmployee, deleteEmployee, listEmployees, updateEmployee } from "../services/employees";
 import { listTemplates } from "../services/templates";
 import { getErrorMessage } from "../services/api";
+import { exportEmployees } from "../services/excel";
 
 const emptyForm = {
   id: "",
@@ -27,6 +28,7 @@ export default function EmployeesPage() {
   const templates = useApiList(fetchTemplates);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   function updateField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -73,9 +75,24 @@ export default function EmployeesPage() {
     }
   }
 
+  async function handleExport(employeeId = "") {
+    setExporting(true);
+    employees.setError("");
+    try {
+      await exportEmployees(employeeId);
+    } catch (error) {
+      employees.setError(getErrorMessage(error));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <section>
-      <PageHeader title="員工列表" />
+      <PageHeader
+        title="員工列表"
+        actions={<button className="btn" type="button" disabled={exporting} onClick={() => handleExport()}>匯出所有員工</button>}
+      />
       <StatusMessage loading={employees.loading || templates.loading} error={employees.error || templates.error} />
 
       <form className="panel mb-5 grid gap-3 p-4 md:grid-cols-4" onSubmit={handleSubmit}>
@@ -125,6 +142,7 @@ export default function EmployeesPage() {
                 <td className="table-cell max-w-xs truncate">{employee.custom_formula || "-"}</td>
                 <td className="table-cell">{employee.status}</td>
                 <td className="table-cell">
+                  <button className="btn mr-2" type="button" disabled={exporting} onClick={() => handleExport(employee.id)}>匯出</button>
                   <button className="btn" type="button" onClick={() => handleDelete(employee.id)}>刪除</button>
                 </td>
               </tr>

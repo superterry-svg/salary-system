@@ -10,6 +10,7 @@ import {
   listPayrollInputs,
   updatePayrollInput,
 } from "../services/payrollInputs";
+import { importPayrollExcel } from "../services/excel";
 
 const numericFields = ["x", "ot", "bonus", "night", "loan", "late", "holiday", "rate", "extra"];
 
@@ -38,6 +39,10 @@ export default function PayrollInputsPage() {
   const employees = useApiList(fetchEmployees);
   const [draftRows, setDraftRows] = useState([createDraftRow(0), createDraftRow(1), createDraftRow(2)]);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [confirmImport, setConfirmImport] = useState(false);
+  const [importErrors, setImportErrors] = useState([]);
+  const [importSummary, setImportSummary] = useState("");
 
   const employeeMap = useMemo(() => {
     return Object.fromEntries(employees.items.map((employee) => [employee.id, employee]));
@@ -97,6 +102,28 @@ export default function PayrollInputsPage() {
     }
   }
 
+  async function handleImport(event) {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    setImporting(true);
+    setImportErrors([]);
+    setImportSummary("");
+    payrollInputs.setError("");
+    try {
+      const result = await importPayrollExcel(file, confirmImport);
+      setImportErrors(result.errors || []);
+      setImportSummary(`新增 ${result.imported_count} 筆，更新 ${result.updated_count} 筆`);
+      await payrollInputs.reload();
+    } catch (error) {
+      payrollInputs.setError(getErrorMessage(error));
+    } finally {
+      setImporting(false);
+      event.target.value = "";
+    }
+  }
+
   return (
     <section>
       <PageHeader
@@ -109,6 +136,29 @@ export default function PayrollInputsPage() {
         }
       />
       <StatusMessage loading={payrollInputs.loading || employees.loading} error={payrollInputs.error || employees.error} />
+
+      <div className="panel mb-5 flex flex-col gap-3 p-4 md:flex-row md:items-center">
+        <label className="flex items-center gap-2 text-sm text-slate-200">
+          <input type="checkbox" checked={confirmImport} onChange={(e) => setConfirmImport(e.target.checked)} />
+          匯入時覆蓋已有月份資料
+        </label>
+        <label className="btn cursor-pointer">
+          {importing ? "匯入中..." : "匯入 Excel"}
+          <input className="hidden" type="file" accept=".xlsx" disabled={importing} onChange={handleImport} />
+        </label>
+        {importSummary ? <div className="text-sm text-cyan-300">{importSummary}</div> : null}
+      </div>
+
+      {importErrors.length ? (
+        <div className="mb-5 border border-amber-700 bg-amber-950 p-4 text-sm text-amber-100">
+          <div className="mb-2 font-semibold">匯入錯誤列</div>
+          <div className="grid gap-1">
+            {importErrors.map((item) => (
+              <div key={`${item.row}-${item.message}`}>第 {item.row} 列：{item.message}</div>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="mb-6 overflow-x-auto border border-slate-700">
         <table className="min-w-full border-collapse bg-slate-900">
